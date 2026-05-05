@@ -59,10 +59,10 @@ export default function BrowsePage() {
     if (search.trim()) {
       const q = search.toLowerCase();
       result = result.filter(i =>
-        i.title.toLowerCase().includes(q) ||
-        i.description.toLowerCase().includes(q) ||
-        i.location.toLowerCase().includes(q) ||
-        i.tags.some(t => t.toLowerCase().includes(q))
+        (i.title && i.title.toLowerCase().includes(q)) ||
+        (i.description && i.description.toLowerCase().includes(q)) ||
+        (i.location && i.location.toLowerCase().includes(q)) ||
+        (i.tags && i.tags.some(t => t.toLowerCase().includes(q)))
       );
     }
     if (category !== 'all') {

@@ -6,7 +6,7 @@ import L from 'leaflet';
 import { MapPin, Navigation, Compass, Star, Crosshair } from 'lucide-react';
 import { api } from '../data/storage';
 import { Button } from '../components/ui/Button';
-import FoodCard from '../components/food/FoodCard';
+
 import UrgencyBadge from '../components/ui/UrgencyBadge';
 import { SkeletonGrid } from '../components/ui/Skeleton';
 import toast from 'react-hot-toast';
@@ -41,13 +41,14 @@ export default function SmartMatchesPage() {
       const data = await api.getMatches({ lat, lng, radius });
       setMatches(data);
     } catch (error) {
+      console.error(error);
       toast.error('Failed to fetch smart matches');
     } finally {
       setLoading(false);
     }
   }, [radius]);
 
-  const getLocation = () => {
+  const getLocation = useCallback(() => {
     if (!navigator.geolocation) {
       toast.error('Geolocation is not supported by your browser');
       // Fallback to Bangalore default
@@ -64,16 +65,17 @@ export default function SmartMatchesPage() {
         fetchMatches(latitude, longitude);
       },
       (error) => {
+        console.error(error);
         toast.error('Could not access location. Using default.');
         setUserLocation({ lat: 12.9716, lng: 77.5946 });
         fetchMatches(12.9716, 77.5946);
       }
     );
-  };
+  }, [fetchMatches]);
 
   useEffect(() => {
     getLocation();
-  }, []);
+  }, [getLocation]);
 
   useEffect(() => {
     if (userLocation && mapRef.current) {

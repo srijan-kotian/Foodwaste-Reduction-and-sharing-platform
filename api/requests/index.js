@@ -59,6 +59,8 @@ export default async function handler(req, res) {
         ...rest,
         ...(foodId && { foodId }),
         requesterId: auth.id,
+        requesterName: auth.name || 'Anonymous',
+        requesterAvatar: auth.avatar || '',
         status: 'pending',
         createdAt: new Date(),
       });

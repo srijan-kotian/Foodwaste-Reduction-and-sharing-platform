@@ -49,6 +49,7 @@ export default function PaymentPage() {
   const [customAmount, setCustomAmount] = useState('');
   const [cardType, setCardType] = useState(null);
   const [success, setSuccess] = useState(false);
+  const [transactionId, setTransactionId] = useState('');
   const [cardFlipped, setCardFlipped] = useState(false);
   const [searchParams] = useSearchParams();
   const requestId = searchParams.get('requestId');

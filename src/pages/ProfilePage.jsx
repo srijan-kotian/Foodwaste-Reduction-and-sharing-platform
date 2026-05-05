@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User, Heart, HandHeart, Edit3, Save, Camera,
@@ -61,12 +61,7 @@ export default function ProfilePage() {
     { id: 'impact', label: 'Impact', icon: Star },
   ];
 
-  useEffect(() => {
-    if (!user) { navigate('/auth'); return; }
-    if (activeTab === 'donations' || activeTab === 'requests' || activeTab === 'incoming') loadUserData();
-  }, [user, activeTab]);
-
-  async function loadUserData() {
+  const loadUserData = useCallback(async () => {
     setDataLoading(true);
     try {
       if (activeTab === 'donations') {
@@ -89,7 +84,14 @@ export default function ProfilePage() {
       console.error(err);
     }
     setDataLoading(false);
-  }
+  }, [activeTab, user]);
+
+  useEffect(() => {
+    if (!user) { navigate('/auth'); return; }
+    if (['donations', 'requests', 'incoming', 'all_requests', 'orders'].includes(activeTab)) {
+      loadUserData();
+    }
+  }, [user, activeTab, navigate, loadUserData]);
 
   const handleApproveRequest = async () => {
     try {
@@ -451,7 +453,7 @@ export default function ProfilePage() {
               ) : (
                 <div className="space-y-4">
                   {requests.map((req, i) => (
-                    <div key={req.id} className="glass-card p-4 flex flex-col sm:flex-row gap-4 animate-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
+                    <div key={(req._id || req.id)} className="glass-card p-4 flex flex-col sm:flex-row gap-4 animate-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
                       <img src={req.foodId?.image || 'https://images.unsplash.com/photo-1490818387583-1baba5e638af?w=200&q=80'} alt="Food" className="w-full sm:w-24 h-24 object-cover rounded-xl border border-white/10" />
                       <div className="flex-1 flex flex-col justify-between">
                         <div>
@@ -468,7 +470,7 @@ export default function ProfilePage() {
                           </div>
                           {req.status === 'pending' && (
                             <div className="flex gap-2 mb-2">
-                              <Button size="sm" variant="primary" onClick={() => handleFetchOffers(req.id)}>
+                              <Button size="sm" variant="primary" onClick={() => handleFetchOffers(req._id || req.id)}>
                                 View Offers
                               </Button>
                             </div>
@@ -485,7 +487,7 @@ export default function ProfilePage() {
                             Requested on {new Date(req.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                           </p>
                           {req.status === 'approved' && (
-                            <Button size="sm" variant="primary" onClick={() => handleMarkCollected(req.id)}>
+                            <Button size="sm" variant="primary" onClick={() => handleMarkCollected((req._id || req.id))}>
                               Mark as Collected
                             </Button>
                           )}
@@ -519,7 +521,7 @@ export default function ProfilePage() {
               ) : (
                 <div className="space-y-4">
                   {requests.map((req, i) => (
-                    <div key={req.id} className="glass-card p-5 animate-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
+                    <div key={(req._id || req.id)} className="glass-card p-5 animate-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
                       <div className="flex flex-col sm:flex-row gap-4">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-2">
@@ -537,10 +539,10 @@ export default function ProfilePage() {
                         
                         {req.status === 'pending' && (
                           <div className="flex sm:flex-col gap-2">
-                            <Button size="sm" variant="primary" onClick={() => setApprovalModal({ open: true, requestId: req.id, pickupDetails: '' })}>
+                            <Button size="sm" variant="primary" onClick={() => setApprovalModal({ open: true, requestId: (req._id || req.id), pickupDetails: '' })}>
                               Approve
                             </Button>
-                            <Button size="sm" variant="ghost" className="text-red-400 hover:bg-red-500/10" onClick={() => handleRejectRequest(req.id)}>
+                            <Button size="sm" variant="ghost" className="text-red-400 hover:bg-red-500/10" onClick={() => handleRejectRequest((req._id || req.id))}>
                               Reject
                             </Button>
                           </div>
@@ -574,7 +576,7 @@ export default function ProfilePage() {
               ) : (
                 <div className="space-y-4">
                   {requests.map((req, i) => (
-                    <div key={req.id} className="glass-card p-5 animate-fade-up border-l-4 border-green-500" style={{ animationDelay: `${i * 60}ms` }}>
+                    <div key={(req._id || req.id)} className="glass-card p-5 animate-fade-up border-l-4 border-green-500" style={{ animationDelay: `${i * 60}ms` }}>
                       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-2">
@@ -592,7 +594,7 @@ export default function ProfilePage() {
                           size="sm" 
                           variant="primary" 
                           onClick={() => {
-                            setOfferModal({ ...offerModal, open: true, requestId: req.id });
+                            setOfferModal({ ...offerModal, open: true, requestId: (req._id || req.id) });
                           }}
                         >
                           Send Offer
@@ -642,11 +644,30 @@ export default function ProfilePage() {
                       <div className="progress-bar mb-2">
                         <div className="progress-fill" style={{ width: order.orderStatus === 'completed' ? '100%' : '50%' }} />
                       </div>
-                      <div className="flex justify-between text-[10px] text-white/30 uppercase tracking-widest font-bold">
+                      <div className="flex justify-between text-[10px] text-white/30 uppercase tracking-widest font-bold mb-4">
                         <span>Accepted</span>
                         <span>In Progress</span>
                         <span>Completed</span>
                       </div>
+                      
+                      {order.orderStatus !== 'completed' && order.requesterId === user.id && (
+                        <div className="flex justify-end mt-2">
+                          <Button size="sm" variant="primary" onClick={async () => {
+                            try {
+                              await fetcher(`/api/orders/${order._id}`, {
+                                method: 'PUT',
+                                body: JSON.stringify({ orderStatus: 'completed' })
+                              });
+                              toast.success('Order marked as completed!');
+                              loadUserData();
+                            } catch (e) {
+                              toast.error('Failed to update order');
+                            }
+                          }}>
+                            Mark as Completed
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -794,7 +815,7 @@ export default function ProfilePage() {
                 <p className="text-white/60 text-sm mb-3">"{offer.message || 'I can help with this!'}"</p>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-white/40">Qty: {offer.quantity}</span>
-                  <Button size="sm" variant="primary" onClick={() => handleAcceptOffer(offer._id)}>
+                  <Button size="sm" variant="primary" onClick={() => handleAcceptOffer(offer._id || offer.id)}>
                     Accept Offer
                   </Button>
                 </div>

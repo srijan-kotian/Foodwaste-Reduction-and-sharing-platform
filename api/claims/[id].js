@@ -4,7 +4,7 @@ import Claim from '../../lib/models/Claim.js';
 import { getAuthUser } from '../../lib/auth.js';
 
 export default async function handler(req, res) {
-  const { id } = req.query; // claim ID
+  const id = req.query.id || req.params.id; // claim ID
   await dbConnect();
   const auth = getAuthUser(req);
   if (!auth) return res.status(401).json({ message: 'Unauthorized' });

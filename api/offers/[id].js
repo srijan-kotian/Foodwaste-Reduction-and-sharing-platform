@@ -9,7 +9,7 @@ export default async function handler(req, res) {
   const auth = getAuthUser(req);
   if (!auth) return res.status(401).json({ message: 'Unauthorized' });
 
-  const { id } = req.query;
+  const id = req.query.id || req.params.id;
 
   if (req.method === 'PUT') {
     try {

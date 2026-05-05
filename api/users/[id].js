@@ -3,7 +3,7 @@ import User from '../../lib/models/User.js';
 import { getAuthUser } from '../../lib/auth.js';
 
 export default async function handler(req, res) {
-  const { id } = req.query;
+  const id = req.query.id || req.params.id;
   await dbConnect();
 
   if (req.method === 'GET') {

@@ -1,11 +1,12 @@
 import dbConnect from '../../lib/db.js';
 import Request from '../../lib/models/Request.js';
 import FoodItem from '../../lib/models/FoodItem.js';
+import Order from '../../lib/models/Order.js';
 import { getAuthUser } from '../../lib/auth.js';
 
 export default async function handler(req, res) {
   await dbConnect();
-  const { id } = req.query;
+  const id = req.query.id || req.params.id;
 
   if (req.method === 'PUT') {
     try {
@@ -30,8 +31,18 @@ export default async function handler(req, res) {
         request.status = status;
         if (status === 'approved' && pickupDetails) {
           request.pickupDetails = pickupDetails;
-          // If approved, maybe mark food as claimed
+          // If approved, mark food as claimed
           await FoodItem.findByIdAndUpdate(request.foodId._id, { status: 'claimed' });
+          
+          // Also create an Order to track the status in the orders tab
+          await Order.create({
+            requestId: request._id,
+            requesterId: request.requesterId,
+            donorId: request.foodId.donorId,
+            amount: request.foodId.price || 0,
+            paymentStatus: (request.foodId.price || 0) > 0 ? 'pending' : 'none',
+            orderStatus: 'accepted'
+          });
         } else if (status === 'rejected') {
           // If rejected, mark food back as available
           await FoodItem.findByIdAndUpdate(request.foodId._id, { status: 'available' });
@@ -39,9 +50,24 @@ export default async function handler(req, res) {
       } else if (status === 'completed') {
         if (!isRequester) return res.status(403).json({ message: 'Only requester can mark as completed' });
         request.status = 'completed';
+        if (request.foodId) {
+          await FoodItem.findByIdAndUpdate(request.foodId._id, { status: 'completed' });
+        }
+        await Order.findOneAndUpdate({ requestId: request._id }, { orderStatus: 'completed' });
       }
 
       await request.save();
+      
+      // Real-time notification
+      if (req.io) {
+        req.io.emit('request-updated', { 
+          id: request._id, 
+          status: request.status,
+          requesterId: request.requesterId,
+          donorId: request.foodId?.donorId
+        });
+      }
+
       res.status(200).json(request);
     } catch (error) {
       console.error(error);

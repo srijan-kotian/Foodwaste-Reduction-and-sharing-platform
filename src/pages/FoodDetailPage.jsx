@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { 
   MapPin, Clock, Users, Leaf, ArrowLeft, Share2, Heart,
-  AlertTriangle, CheckCircle, Phone, Mail, Star, Calendar
+  AlertTriangle, CheckCircle, Phone, Mail, Star, Calendar, Zap
 } from 'lucide-react';
 import { api } from '../data/storage';
 import { useAuth } from '../context/AuthContext';
@@ -12,7 +12,6 @@ import { Modal, ConfirmModal } from '../components/ui/Modal';
 import { Textarea } from '../components/ui/Input';
 import { SkeletonText } from '../components/ui/Skeleton';
 import UrgencyBadge, { UrgencyRing } from '../components/ui/UrgencyBadge';
-import RequestModal from '../components/food/RequestModal';
 import toast from 'react-hot-toast';
 
 function getExpiryLabel(expiryDate) {
@@ -33,7 +32,6 @@ export default function FoodDetailPage() {
   const [food, setFood] = useState(null);
   const [loading, setLoading] = useState(true);
   const [imgZoomed, setImgZoomed] = useState(false);
-  const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const { loading: submitting, execute } = useAsyncAction();
   const { loading: sharing, execute: executeShare } = useAsyncAction();
@@ -44,7 +42,7 @@ export default function FoodDetailPage() {
       .catch(() => { setLoading(false); navigate('/browse'); });
   }, [id]);
 
-  const handleRequestClick = () => {
+  const handleRequestClick = async () => {
     if (!user) {
       toast.error('Please log in to request food');
       navigate('/auth');
@@ -54,7 +52,15 @@ export default function FoodDetailPage() {
       toast.error("You can't request your own listing");
       return;
     }
-    setRequestModalOpen(true);
+    
+    await execute(async () => {
+      await api.submitRequest({
+        foodId: food.id || food._id,
+        message: `Hi ${food.donorName}, I would like to request this food. I can pick it up today.`
+      });
+      setRequested(true);
+      toast.success('Request sent to the donor! 🎉');
+    });
   };
 
   const handleFoodRequested = () => {
@@ -275,10 +281,11 @@ export default function FoodDetailPage() {
                   variant="primary"
                   onClick={handleRequestClick}
                   fullWidth
-                  icon={<Zap size={18} />}
+                  loading={submitting}
+                  icon={submitting ? null : <Zap size={18} />}
                   size="lg"
                 >
-                  Request This Food
+                  {submitting ? 'Sending Request...' : 'Request This Food'}
                 </Button>
               ) : isOwner ? (
                 <div className="flex-1 p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-400 text-sm text-center">
@@ -296,14 +303,6 @@ export default function FoodDetailPage() {
           </div>
         </div>
       </div>
-
-      {/* Request Modal */}
-      <RequestModal 
-        food={{ ...food, urgency: expiry.level, expiryStatus: expiry.label }} 
-        isOpen={requestModalOpen} 
-        onClose={() => setRequestModalOpen(false)} 
-        onRequestSent={handleFoodRequested} 
-      />
     </div>
   );
 }
